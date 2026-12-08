@@ -9763,5 +9763,59 @@
     "manager2": "Tom",
     "score2": 115.66,
     "playoffs": "N/A"
+  },
+  {
+    "year": 2026,
+    "week": 13,
+    "manager1": "Ryan T.",
+    "score1": 90.72,
+    "manager2": "Bryce",
+    "score2": 72.8,
+    "playoffs": "N/A"
+  },
+  {
+    "year": 2026,
+    "week": 13,
+    "manager1": "Will",
+    "score1": 47.28,
+    "manager2": "Ryan C.",
+    "score2": 95.98,
+    "playoffs": "N/A"
+  },
+  {
+    "year": 2026,
+    "week": 13,
+    "manager1": "Adam",
+    "score1": 105.46,
+    "manager2": "Connor",
+    "score2": 81.78,
+    "playoffs": "N/A"
+  },
+  {
+    "year": 2026,
+    "week": 13,
+    "manager1": "Matt",
+    "score1": 100.64,
+    "manager2": "Stuart",
+    "score2": 91.72,
+    "playoffs": "N/A"
+  },
+  {
+    "year": 2026,
+    "week": 13,
+    "manager1": "Cobey",
+    "score1": 81.96,
+    "manager2": "Samuel",
+    "score2": 78.36,
+    "playoffs": "N/A"
+  },
+  {
+    "year": 2026,
+    "week": 13,
+    "manager1": "Tom",
+    "score1": 78.6,
+    "manager2": "Chad",
+    "score2": 78.64,
+    "playoffs": "N/A"
   }
 ]
