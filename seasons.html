@@ -110,7 +110,7 @@ function divisionHtml(s, rows) {
   const cards = divs.map(d => ({
     name: d.name,
     rows: d.managers.map(m => byMgr.get(m)).filter(Boolean)
-      .sort((a, b) => (a.division_finish ?? 99) - (b.division_finish ?? 99) || b.winPct - a.winPct || b.points_for - a.points_for)
+      .sort((a, b) => b.winPct - a.winPct || b.points_for - a.points_for) // tied record: more total points wins
   })).filter(d => d.rows.length)
     .sort((a, b) => b.rows[0].winPct - a.rows[0].winPct || b.rows[0].points_for - a.rows[0].points_for);
   return `
@@ -122,7 +122,7 @@ function divisionHtml(s, rows) {
           <table class="div-tbl"><thead><tr><th></th><th></th><th class="num">W-L</th><th class="num">PF</th></tr></thead><tbody>
             ${d.rows.map((r, j) => `
               <tr class="${j === 0 ? "div-win" : ""}">
-                <td class="div-pos">${r.division_finish ?? j + 1}</td>
+                <td class="div-pos">${j + 1}</td>
                 <td>${managerCell(r.manager)}${j === 0 ? ' <span class="div-star" title="Division champion">★</span>' : ""}</td>
                 <td class="num">${recordStr(r.wins, r.losses, r.ties)}</td>
                 <td class="num div-pf">${fmt(r.points_for, 1)}</td>
@@ -245,10 +245,10 @@ function renderSeason(M, s) {
       })() : ""}
     </div>
 
-    ${divisionHtml(s, standingsData)}
-
     <div class="section-label">Final Standings <span style="font-weight:400;text-transform:none;letter-spacing:0">— regular season records</span></div>
     <div id="standingsTbl"></div>
+
+    <div style="margin-top:28px">${divisionHtml(s, standingsData)}</div>
 
     ${playoffHtml}
   `;
