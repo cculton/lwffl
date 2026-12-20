@@ -10,6 +10,22 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/style.css?v=5">
   <script defer src="assets/nav.js?v=1"></script>
+<style>
+    .div-name { font-family:var(--font-display); font-size:0.75rem; font-weight:700; letter-spacing:.1em;
+                text-transform:uppercase; color:var(--accent); margin-bottom:10px; }
+    .div-tbl { width:100%; border-collapse:collapse; font-size:0.88rem; }
+    .div-tbl td { padding:7px 4px; border-bottom:1px solid var(--border); }
+    .div-tbl tr:last-child td { border-bottom:none; }
+    .div-tbl .num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .div-pos { width:22px; color:var(--soft); font-weight:600; }
+    .div-pf { color:var(--muted); }
+    .div-tbl tr:not(.div-win) td { color:var(--muted); }
+    .div-grid { display:grid; grid-template-columns:repeat(var(--div-cols, 3), minmax(0, 1fr)); gap:16px; margin-bottom:28px; }
+    .div-tbl th { font-size:0.66rem; font-weight:700; letter-spacing:.08em; color:var(--soft); padding:0 4px 4px; text-align:left; }
+    .div-tbl th.num { text-align:right; }
+    @media (max-width:860px) { .div-grid { grid-template-columns:1fr; } }
+    .div-star { color:var(--gold); font-size:0.85rem; }
+</style>
 </head>
 <body>
 
@@ -44,7 +60,11 @@
 <script src="assets/data.js?v=2"></script>
 <script src="assets/tables.js?v=2"></script>
 <script>
-LWFFL.load().then(M => {
+let DIVISIONS = {};
+Promise.all([
+  LWFFL.load(),
+  fetch("data/divisions.json").then(r => r.json()).then(d => { DIVISIONS = d.seasons || {}; }).catch(() => {})
+]).then(([M]) => {
   const y = Number(new URLSearchParams(location.search).get("y"));
   const summary = M.seasonSummaries.find(s => s.year === y);
   if (summary) renderSeason(M, summary);
@@ -80,6 +100,37 @@ function renderIndex(M) {
 }
 
 /* ---------- Season detail ---------- */
+
+/* ---------- division standings ---------- */
+function divisionHtml(s, rows) {
+  const { fmt, managerCell, recordStr } = LWFFL;
+  const divs = DIVISIONS[String(s.year)];
+  if (!divs || !divs.length) return "";
+  const byMgr = new Map(rows.map(r => [r.manager, r]));
+  const cards = divs.map(d => ({
+    name: d.name,
+    rows: d.managers.map(m => byMgr.get(m)).filter(Boolean)
+      .sort((a, b) => (a.division_finish ?? 99) - (b.division_finish ?? 99) || b.winPct - a.winPct || b.points_for - a.points_for)
+  })).filter(d => d.rows.length)
+    .sort((a, b) => b.rows[0].winPct - a.rows[0].winPct || b.rows[0].points_for - a.rows[0].points_for);
+  return `
+    <div class="section-label">Division Standings</div>
+    <div class="div-grid" style="--div-cols:${cards.length === 4 ? 2 : cards.length}">
+      ${cards.map((d, i) => `
+        <div class="card">
+          <div class="div-name">${d.name || `Division ${i + 1}`}</div>
+          <table class="div-tbl"><thead><tr><th></th><th></th><th class="num">W-L</th><th class="num">PF</th></tr></thead><tbody>
+            ${d.rows.map((r, j) => `
+              <tr class="${j === 0 ? "div-win" : ""}">
+                <td class="div-pos">${r.division_finish ?? j + 1}</td>
+                <td>${managerCell(r.manager)}${j === 0 ? ' <span class="div-star" title="Division champion">★</span>' : ""}</td>
+                <td class="num">${recordStr(r.wins, r.losses, r.ties)}</td>
+                <td class="num div-pf">${fmt(r.points_for, 1)}</td>
+              </tr>`).join("")}
+          </tbody></table>
+        </div>`).join("")}
+    </div>`;
+}
 
 function renderSeason(M, s) {
   const { fmt, fmtInt, mlink, wlink, bxlink, bxHref, recordStr, isPlayoff, managerCell } = LWFFL;
@@ -193,6 +244,8 @@ function renderSeason(M, s) {
       </div>`;
       })() : ""}
     </div>
+
+    ${divisionHtml(s, standingsData)}
 
     <div class="section-label">Final Standings <span style="font-weight:400;text-transform:none;letter-spacing:0">— regular season records</span></div>
     <div id="standingsTbl"></div>
