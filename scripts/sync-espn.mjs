@@ -187,10 +187,12 @@ function side(s, week) {
 
 const weeks = {};
 const scoreRows = [];
+let fullSchedule = null; // every response carries the whole season's schedule; keep one for upcoming weeks
 const lastPeriod = Math.min(status.currentMatchupPeriod, status.finalScoringPeriod ?? 17);
 for (let week = 1; week <= lastPeriod; week++) {
   const data = await espn(SEASON, `?view=mMatchup&view=mMatchupScore&scoringPeriodId=${week}`, `m${week}`);
   if (!data) break;
+  fullSchedule ||= data.schedule;
   const games = data.schedule.filter(g => g.matchupPeriodId === week);
   if (!games.length || games.some(g => g.winner === "UNDECIDED")) break; // week not final yet
   const playoff = week > regularPeriods;
@@ -207,6 +209,40 @@ for (let week = 1; week <= lastPeriod; week++) {
   }
 }
 const doneWeeks = Object.keys(weeks).map(Number);
+
+/* ---------------- upcoming schedule (weeks not final yet) ----------------
+ * Regular-season weeks list ESPN's scheduled matchups by manager label.
+ * Playoff weeks are always TBD: the No. 3 seed (First Round) and No. 1 seed
+ * (Semifinals) choose their opponents, so ESPN's default pairing can be wrong
+ * until the commissioner sets it. Best-effort: a gap here never fails the sync. */
+const upcoming = {};
+try {
+  const playoffTeams = sched.playoffTeamCount || 6;
+  const rounds = []; // matchups and byes per playoff round
+  let alive = playoffTeams;
+  while (alive > 1) {
+    const size = 2 ** Math.ceil(Math.log2(alive));
+    const byes = size - alive;
+    rounds.push({ matchups: (alive - byes) / 2, byes });
+    alive = (alive - byes) / 2 + byes;
+  }
+  const firstOpen = doneWeeks.length ? Math.max(...doneWeeks) + 1 : 1;
+  for (let week = firstOpen; week <= regularPeriods + rounds.length; week++) {
+    if (week <= regularPeriods) {
+      const games = (fullSchedule || []).filter(g => g.matchupPeriodId === week && g.home && g.away);
+      if (!games.length) continue;
+      upcoming[week] = { round: "N/A", matchups: games.sort((a, b) => a.id - b.id)
+        .map(g => ({ away: mgrOf(g.away.teamId), home: mgrOf(g.home.teamId) })) };
+    } else {
+      const r = rounds[week - regularPeriods - 1];
+      upcoming[week] = { round: ROUNDS[week - regularPeriods - 1] || "Playoffs",
+        matchups: Array.from({ length: r.matchups }, () => ({ away: null, home: null })),
+        ...(r.byes ? { byes: r.byes } : {}) };
+    }
+  }
+} catch (e) {
+  console.warn(`note: could not build the upcoming schedule (${e.message}); leaving it out`);
+}
 
 /* ---------------- transactions ---------------- */
 
@@ -335,7 +371,8 @@ if (JSON.stringify(JSON.parse(out["league-scores.json"])) !== JSON.stringify([..
 }
 
 // box scores
-const boxSeason = { year: SEASON, inferredSlots: false, benchAvailable: true, weeks };
+const boxSeason = { year: SEASON, inferredSlots: false, benchAvailable: true, weeks,
+  ...(Object.keys(upcoming).length ? { upcoming } : {}) };
 out[boxFile] = JSON.stringify(boxSeason);
 const bIdx = read("boxscores-index.json");
 const bEntry = { year: SEASON, matchups: doneWeeks.reduce((a, w) => a + weeks[w].length, 0), inferredSlots: false,

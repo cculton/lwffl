@@ -21,6 +21,13 @@
     .wk-btn.on { background:var(--accent-grad); color:#fff; border-color:transparent; }
     .wk-btn.po { border-color:var(--gold); color:var(--gold); }
     .wk-btn.po.on { background:linear-gradient(135deg,var(--gold),#f59e0b); color:#1a1205; border-color:transparent; }
+    .wk-btn.up { border-style:dashed; opacity:.75; }
+    .wk-btn.up.on { opacity:1; }
+
+    .mu-card.sched { cursor:default; }
+    .mu-card.sched:hover { border-color:var(--border); transform:none; }
+    .mu-tbd { color:var(--soft); font-style:italic; }
+    .mu-vs { font-size:0.74rem; color:var(--soft); letter-spacing:.06em; text-transform:uppercase; }
 
     .mu-card { cursor:pointer; transition:border-color .12s, transform .12s; }
     .mu-card:hover { border-color:var(--accent); transform:translateY(-2px); }
@@ -167,11 +174,16 @@ async function go(openId, openMgr) {
   }
   const data = await season(YEAR);
   const weeks = Object.keys(data.weeks).map(Number).sort((a, b) => a - b);
-  if (!weeks.includes(WEEK)) WEEK = weeks[weeks.length - 1];
+  const upcoming = data.upcoming || {};
+  const upWeeks = Object.keys(upcoming).map(Number).filter(w => !weeks.includes(w)).sort((a, b) => a - b);
+  if (!weeks.includes(WEEK) && !upWeeks.includes(WEEK)) WEEK = weeks.length ? weeks[weeks.length - 1] : upWeeks[0];
 
-  const anyPlayoff = w => (data.weeks[String(w)] || []).some(m => m.round && m.round !== "N/A");
-  document.getElementById("wkBar").innerHTML = weeks.map(w =>
-    `<button class="wk-btn ${w === WEEK ? "on" : ""} ${anyPlayoff(w) ? "po" : ""}" data-w="${w}">Wk ${w}</button>`
+  const anyPlayoff = w => upcoming[w] && !data.weeks[String(w)]
+    ? upcoming[w].round !== "N/A"
+    : (data.weeks[String(w)] || []).some(m => m.round && m.round !== "N/A");
+  document.getElementById("wkBar").innerHTML = [...weeks, ...upWeeks].map(w =>
+    `<button class="wk-btn ${w === WEEK ? "on" : ""} ${anyPlayoff(w) ? "po" : ""} ${upWeeks.includes(w) ? "up" : ""}" data-w="${w}"` +
+    `${upWeeks.includes(w) ? ' title="Not played yet"' : ""}>Wk ${w}</button>`
   ).join("");
   document.querySelectorAll(".wk-btn").forEach(b =>
     b.addEventListener("click", () => { WEEK = Number(b.dataset.w); go(); }));
@@ -182,7 +194,7 @@ async function go(openId, openMgr) {
     "<strong>positions below are our best guess</strong> — based on the player's eligibility and " +
     "that year's roster rules. The points and totals are exact either way. " +
     "<strong>Bench players weren't archived at all</strong> for this era, so those are gone for good.");
-  if (anyPlayoff(WEEK)) notes.push(
+  if (anyPlayoff(WEEK) && !upWeeks.includes(WEEK)) notes.push(
     "This is a playoff week, so you're only seeing <strong>championship bracket</strong> matchups. " +
     "Consolation matchups aren't tracked anywhere else on the site, so we left them out here too.");
   if (YEAR === 2018) notes.push(
@@ -190,6 +202,8 @@ async function go(openId, openMgr) {
     "We <strong>fixed those numbers</strong> to show what they actually scored back in 2018.");
   document.getElementById("note").innerHTML =
     notes.map(n => `<div class="note">${n}</div>`).join("");
+
+  if (upWeeks.includes(WEEK)) { renderUpcoming(upcoming[WEEK]); syncUrl(); return; }
 
   /* ?m= is the matchup id; ?mgr= is a manager slug, which is what the rest of
      the site links with — it only knows year, week and who was playing. */
@@ -248,6 +262,38 @@ function renderWeek(data) {
     syncUrl(m.id);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }));
+}
+
+/* ---------- upcoming week (schedule only) ---------- */
+function renderUpcoming(wk) {
+  const playoff = wk.round !== "N/A";
+  const side = mgr => mgr
+    ? `<span class="mu-win">${esc(nameOf(mgr))}</span>`
+    : `<span class="mu-tbd">TBD</span>`;
+  const cards = wk.matchups.map(m => `
+      <div class="card mu-card sched">
+        ${playoff ? `<div style="margin-bottom:10px"><span class="pill accent">${esc(wk.round)}</span></div>` : ""}
+        <div class="mu-row">${side(m.away)}</div>
+        <div class="mu-row"><span class="mu-vs">vs</span></div>
+        <div class="mu-row">${side(m.home)}</div>
+        <div class="mu-open">Upcoming</div>
+      </div>`).join("");
+
+  const why = playoff
+    ? (wk.round === "First Round"
+        ? `Matchups are set once the No. 3 seed picks an opponent from seeds 4–6.` +
+          (wk.byes ? ` The top ${wk.byes} seeds have a first-round bye.` : "")
+        : wk.round === "Semifinals"
+          ? "Matchups are set once the No. 1 seed picks from the remaining teams."
+          : "The two semifinal winners meet for the title.")
+    : "";
+  const main = document.getElementById("main");
+  main.classList.remove("loading");
+  main.innerHTML = `
+    <div class="note">This week isn't final yet. <strong>Scores and lineups post once it is.</strong>
+      ${why}</div>
+    <div class="section-label">${YEAR} · Week ${WEEK}${playoff ? " · " + esc(wk.round) : ""}</div>
+    <div class="grid grid-auto">${cards}</div>`;
 }
 
 /* ---------- single box score ---------- */
