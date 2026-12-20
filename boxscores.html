@@ -279,19 +279,9 @@ function renderUpcoming(wk) {
         <div class="mu-open">Upcoming</div>
       </div>`).join("");
 
-  const why = playoff
-    ? (wk.round === "First Round"
-        ? `Matchups are set once the No. 3 seed picks an opponent from seeds 4–6.` +
-          (wk.byes ? ` The top ${wk.byes} seeds have a first-round bye.` : "")
-        : wk.round === "Semifinals"
-          ? "Matchups are set once the No. 1 seed picks from the remaining teams."
-          : "The two semifinal winners meet for the title.")
-    : "";
   const main = document.getElementById("main");
   main.classList.remove("loading");
   main.innerHTML = `
-    <div class="note">This week isn't final yet. <strong>Scores and lineups post once it is.</strong>
-      ${why}</div>
     <div class="section-label">${YEAR} · Week ${WEEK}${playoff ? " · " + esc(wk.round) : ""}</div>
     <div class="grid grid-auto">${cards}</div>`;
 }

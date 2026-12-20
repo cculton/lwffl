@@ -234,10 +234,18 @@ try {
       upcoming[week] = { round: "N/A", matchups: games.sort((a, b) => a.id - b.id)
         .map(g => ({ away: mgrOf(g.away.teamId), home: mgrOf(g.home.teamId) })) };
     } else {
-      const r = rounds[week - regularPeriods - 1];
-      upcoming[week] = { round: ROUNDS[week - regularPeriods - 1] || "Playoffs",
-        matchups: Array.from({ length: r.matchups }, () => ({ away: null, home: null })),
-        ...(r.byes ? { byes: r.byes } : {}) };
+      const ri = week - regularPeriods - 1, r = rounds[ri];
+      const matchups = Array.from({ length: r.matchups }, () => ({ away: null, home: null }));
+      // Teams coming off a first-round bye are known: ESPN lists each bye as a one-team bracket game.
+      if (ri === 1 && rounds[0].byes) {
+        const seed = new Map(league.teams.map(t => [t.id, t.playoffSeed ?? 99]));
+        const byeTeams = (fullSchedule || [])
+          .filter(g => g.matchupPeriodId === regularPeriods + 1 && g.playoffTierType === "WINNERS_BRACKET" && !(g.home && g.away))
+          .map(g => (g.home || g.away).teamId)
+          .sort((a, b) => seed.get(a) - seed.get(b));
+        byeTeams.slice(0, matchups.length).forEach((id, i) => { matchups[i].away = mgrOf(id); });
+      }
+      upcoming[week] = { round: ROUNDS[ri] || "Playoffs", matchups, ...(r.byes ? { byes: r.byes } : {}) };
     }
   }
 } catch (e) {
