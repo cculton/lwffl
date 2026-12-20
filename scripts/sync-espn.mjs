@@ -212,9 +212,9 @@ const doneWeeks = Object.keys(weeks).map(Number);
 
 /* ---------------- upcoming schedule (weeks not final yet) ----------------
  * Regular-season weeks list ESPN's scheduled matchups by manager label.
- * Playoff weeks are always TBD: the No. 3 seed (First Round) and No. 1 seed
- * (Semifinals) choose their opponents, so ESPN's default pairing can be wrong
- * until the commissioner sets it. Best-effort: a gap here never fails the sync. */
+ * Playoff weeks use ESPN's winners-bracket pairings once both teams are set
+ * (the No. 3 seed, then the No. 1 seed, choose opponents and the commissioner
+ * enters them); until then they show TBD, with bye teams filled into the Semifinals. Best-effort: a gap here never fails the sync. */
 const upcoming = {};
 try {
   const playoffTeams = sched.playoffTeamCount || 6;
@@ -244,6 +244,12 @@ try {
           .map(g => (g.home || g.away).teamId)
           .sort((a, b) => seed.get(a) - seed.get(b));
         byeTeams.slice(0, matchups.length).forEach((id, i) => { matchups[i].away = mgrOf(id); });
+      }
+      // Once the commissioner has set a round's pairings on ESPN, use them.
+      const set = (fullSchedule || []).filter(g => g.matchupPeriodId === week &&
+        g.playoffTierType === "WINNERS_BRACKET" && g.home && g.away).sort((a, b) => a.id - b.id);
+      if (set.length === matchups.length) {
+        set.forEach((g, i) => { matchups[i] = { away: mgrOf(g.away.teamId), home: mgrOf(g.home.teamId) }; });
       }
       upcoming[week] = { round: ROUNDS[ri] || "Playoffs", matchups, ...(r.byes ? { byes: r.byes } : {}) };
     }
